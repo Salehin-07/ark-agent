@@ -1,0 +1,42 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: { python: ["3.11", "3.13"] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ matrix.python }}" }
+      - run: pip install -r requirements.txt ruff
+      - run: ruff check ark tests
+      - name: Unit tests (host mode)
+        run: python -m unittest discover -s tests
+      - name: Real VM tests (proot + busybox)
+        if: matrix.python == '3.13'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq busybox-static
+          curl -sSL -o /tmp/proot https://github.com/proot-me/proot/releases/download/v5.5.0/proot && chmod +x /tmp/proot
+          ARK_TEST_BUSYBOX=$(command -v busybox) ARK_VM_PROOT=/tmp/proot python -m unittest test_vm -v
+        working-directory: tests
+      - name: Browser-side checks (jsdom)
+        if: matrix.python == '3.13'
+        run: |
+          npm install --no-save jsdom
+          node tests/js/agent_check.js
+          node tests/js/settings_check.js
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --build-arg ARK_DISTRO=alpine -t ark-agent:ci .
+      - name: Smoke test the image
+        run: |
+          docker run -d --name ark -p 5000:5000 -e ARK_PASSWORD=ci-password-123 ark-agent:ci
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5000/healthz && break; sleep 2; done
+          docker exec ark ark doctor || true
+          docker logs ark | tail -20

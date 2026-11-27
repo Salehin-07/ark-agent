@@ -1,0 +1,9 @@
+.git
+.github
+data
+tests
+**/__pycache__
+*.pyc
+.venv
+.ruff_cache
+node_modules

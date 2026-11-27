@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ark-Agent: sign in</title>
+  <link rel="stylesheet" href="/static/base.css">
+  <link rel="stylesheet" href="/static/tokens.css">
+  <link rel="stylesheet" href="/static/settings.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/static/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+  <meta name="theme-color" content="#0b0f14">
+  <meta name="robots" content="noindex">
+</head>
+<body class="ui login">
+  <main class="login-box">
+    <img src="/static/logo.png" alt="Ark-Agent" width="84" height="84">
+    <h1>Ark-Agent</h1>
+    <p class="sub">An AI agent with its own Linux system.</p>
+    {% if error %}<div class="alert bad" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" autocomplete="off">
+      <label for="pw">Password</label>
+      <input id="pw" name="password" type="password" autocomplete="current-password" required autofocus>
+      <button class="btn primary" type="submit">Sign in</button>
+    </form>
+    <p class="foot">v{{ version }} · Made by Md Abu Salehin</p>
+  </main>
+</body>
+</html>

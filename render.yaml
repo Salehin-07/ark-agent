@@ -1,0 +1,17 @@
+# Render blueprint: a free web service built from the Dockerfile.
+# 512 MB RAM / 0.1 CPU is enough (the server itself uses about 65 MB).
+services:
+  - type: web
+    name: ark-agent
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: ARK_PASSWORD
+        sync: false            # you are asked for it when the blueprint is created
+      - key: ARK_DISTRO
+        value: debian          # or alpine (smaller and faster to build)
+      # Optional: set one provider key here, or add it later on the Settings page.
+      - key: GROQ_API_KEY
+        sync: false

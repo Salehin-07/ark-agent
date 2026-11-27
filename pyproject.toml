@@ -1,0 +1,37 @@
+[project]
+name = "ark-agent"
+version = "1.0.0"
+description = "A small autonomous AI coding and operations agent that works inside its own Linux VM. Runs on 256-512 MB."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Md Abu Salehin" }]
+dependencies = [
+    "flask>=3.0",
+    "requests>=2.31",
+    "gunicorn>=22.0; sys_platform != 'win32'",
+]
+
+[project.optional-dependencies]
+dev = ["ruff>=0.5"]
+
+[project.scripts]
+ark = "ark.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["ark"]
+
+[tool.setuptools.package-data]
+ark = ["static/**/*", "templates/*", "bundled_skills/**/*"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP"]
+ignore = ["E501", "B008", "B904", "UP031"]

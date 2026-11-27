@@ -1,0 +1,16 @@
+services:
+  ark-agent:
+    build: .
+    image: ark-agent
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      ARK_PASSWORD: "${ARK_PASSWORD:?set ARK_PASSWORD in .env}"
+      # ARK_DISTRO: alpine
+    volumes:
+      - ark-data:/data          # chats, settings and the agent's home folder
+    mem_limit: 512m
+    cpus: 0.5
+volumes:
+  ark-data:

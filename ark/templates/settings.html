@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="{{ theme }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Settings · Ark-Agent</title>
+  <link rel="stylesheet" href="/static/base.css?v={{ v }}">
+  <link rel="stylesheet" href="/static/tokens.css?v={{ v }}">
+  <link rel="stylesheet" href="/static/settings.css?v={{ v }}">
+  <link rel="icon" href="/static/favicon.ico" sizes="any">
+  <meta name="theme-color" content="#0b0f14">
+  <meta name="robots" content="noindex">
+</head>
+<body class="ui settings">
+  <header class="top">
+    <a class="back" href="/agent" aria-label="Back to the agent">&larr; Agent</a>
+    <h1>Settings</h1>
+    <form method="post" action="/logout"><button class="btn ghost" type="submit">Sign out</button></form>
+  </header>
+  <main id="root" aria-live="polite"><p class="note">Loading…</p></main>
+  <footer class="foot">Ark-Agent v{{ version }} · Made by Md Abu Salehin</footer>
+  <div id="toast" role="status"></div>
+  <script src="/static/settings.js?v={{ v }}" defer></script>
+</body>
+</html>
