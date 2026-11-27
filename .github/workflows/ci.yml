@@ -37,6 +37,12 @@ jobs:
       - name: Smoke test the image
         run: |
           docker run -d --name ark -p 5000:5000 -e ARK_PASSWORD=ci-password-123 ark-agent:ci
-          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5000/healthz && break; sleep 2; done
-          docker exec ark ark doctor || true
-          docker logs ark | tail -20
+          ok=0
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5000/healthz >/dev/null && ok=1 && break; sleep 2; done
+          # wait for the VM (baked at build time, or installed in the background on first start)
+          vm=0
+          for i in $(seq 1 90); do docker exec ark ark vm status | grep -Eq "^state +ready" && vm=1 && break; sleep 4; done
+          report=$(docker exec ark ark doctor 2>&1; docker exec ark ark vm exec 'cat /etc/os-release | head -2; id -u; python3 --version; git --version' 2>&1; docker logs ark 2>&1 | tail -15)
+          report="${report//'%'/'%25'}"; report="${report//$'\n'/'%0A'}"
+          echo "::notice title=ark-smoke healthz=$ok vm_ready=$vm::$report"
+          [ "$ok" = 1 ] && [ "$vm" = 1 ]
