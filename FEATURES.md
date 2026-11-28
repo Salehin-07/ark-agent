@@ -43,7 +43,7 @@ Everything Ark-Agent does, by area. Settings are in [docs/configuration.md](docs
 ## Operations
 - uv-managed project (`uv.lock`), Docker image built with uv (multi-arch via the release workflow), `docker-compose.yml`, Render blueprint, systemd unit in [docs/deploy.md](docs/deploy.md).
 - Keep-alive self-ping for free hosts (on by default on Render), proxy-header trust and secure cookies auto-detected for Render, Railway, Fly, Koyeb, Heroku, Cloud Run, Azure.
-- gunicorn tuned for tiny machines (one worker, threads, no keep-alive, RAM heartbeat); `MALLOC_ARENA_MAX=2`. About 65 MB idle. See [docs/low-resource.md](docs/low-resource.md).
+- gunicorn tuned for tiny machines (one worker, threads, no keep-alive, RAM heartbeat, no control socket); `MALLOC_ARENA_MAX=2`. About 65 MB idle. See [docs/low-resource.md](docs/low-resource.md).
 - `/healthz`, Docker `HEALTHCHECK`, `ark doctor`.
 
 ## Security

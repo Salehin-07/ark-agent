@@ -14,6 +14,7 @@ timeout = 120
 graceful_timeout = 10
 keepalive = 0
 worker_tmp_dir = "/dev/shm" if os.path.isdir("/dev/shm") else None
+control_socket_disable = True     # gunicorn 25+: a control socket in $HOME nobody uses, and one more thing to go wrong
 accesslog = None
 errorlog = "-"
 loglevel = os.environ.get("ARK_LOG_LEVEL", "warning")

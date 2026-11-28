@@ -10,6 +10,7 @@ if [ "$(id -u)" = "0" ] && [ "${ARK_RUN_AS_ROOT:-0}" != "1" ]; then
     if [ "$(stat -c %u "$DATA")" != "$(id -u ark)" ]; then
         chown -R ark:ark "$DATA" 2>/dev/null || echo "[ark] warning: could not chown $DATA"
     fi
+    export HOME="$(getent passwd ark | cut -d: -f6)"      # not /root: the unprivileged user cannot write there
     exec setpriv --reuid=ark --regid=ark --init-groups "$@"
 fi
 exec "$@"
