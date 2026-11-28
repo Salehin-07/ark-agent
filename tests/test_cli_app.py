@@ -144,11 +144,32 @@ class WebTests(Base):
         self.assertEqual(c.post("/api/settings/env", json={"name": "ARK_X", "value": "x"}).status_code, 400)
         c.post("/api/settings/env", json={"name": "TOKEN_A", "unset": True})
 
-    def test_password_change_rules(self):
-        c = self.client()
-        r = c.post("/api/settings/password", json={"current": "adminpass123", "new": "whatever99"})
-        self.assertEqual(r.status_code, 400)            # ARK_PASSWORD is set in the environment: change it there
+    def test_password_change_works_even_with_env_password_and_signs_others_out(self):
+        self.addCleanup(auth._file().unlink, missing_ok=True)
+        c, other = self.client(), self.client()
         self.assertEqual(c.get("/api/settings").get_json()["password"]["source"], "env")
+        bad = c.post("/api/settings/password", json={"current": "wrong-pass-1", "new": "brand-new-pass-9"})
+        self.assertEqual(bad.status_code, 403)
+        self.assertEqual(c.post("/api/settings/password", json={"current": "adminpass123", "new": "short"}).status_code, 400)
+        self.assertEqual(c.post("/api/settings/password", json={"current": "adminpass123", "new": "ark"}).status_code, 400)
+        r = c.post("/api/settings/password", json={"current": "adminpass123", "new": "brand-new-pass-9"})
+        self.assertEqual(r.status_code, 200, r.get_data(as_text=True))
+        self.assertEqual(c.get("/api/settings").status_code, 200)              # this browser stays signed in
+        self.assertEqual(other.get("/api/settings").status_code, 401)          # every other session is signed out
+        auth.reset_limits()
+        self.assertEqual(self.anon().post("/login", data={"password": "adminpass123"}).status_code, 401)   # the env one is replaced
+        self.assertEqual(self.anon().post("/login", data={"password": "brand-new-pass-9"}).status_code, 302)
+        self.assertEqual(c.get("/api/settings").get_json()["password"]["source"], "file")
+
+    def test_default_password_is_ark_and_every_page_warns(self):
+        env = os.environ.pop("ARK_PASSWORD")
+        self.addCleanup(os.environ.__setitem__, "ARK_PASSWORD", env)
+        auth.reset_limits()
+        c = self.anon()
+        self.assertEqual(c.post("/login", data={"password": "adminpass123"}).status_code, 401)
+        self.assertEqual(c.post("/login", data={"password": "ark"}).status_code, 302)
+        self.assertTrue(c.get("/api/settings").get_json()["password"]["insecure"])
+        self.assertTrue(c.get("/api/agent/state").get_json()["insecure_password"])
 
     def test_manifest_and_theme(self):
         c = self.client()
@@ -159,24 +180,56 @@ class WebTests(Base):
 
 
 class AuthUnitTests(unittest.TestCase):
-    def test_password_file_roundtrip(self):
-        old = os.environ.pop("ARK_PASSWORD")
-        try:
-            auth._file().unlink(missing_ok=True)
-            self.assertIsNone(auth.source())
-            pw = auth.bootstrap()
-            self.assertTrue(pw)
-            self.assertTrue(auth.verify(pw))
-            self.assertFalse(auth.verify(pw + "x"))
-            self.assertIsNone(auth.bootstrap())
-            auth.set_password("a-new-password")
-            self.assertTrue(auth.verify("a-new-password"))
+    def setUp(self):
+        self._env = os.environ.pop("ARK_PASSWORD")
+        auth._file().unlink(missing_ok=True)
+        auth.reset_limits()
+
+    def tearDown(self):
+        os.environ["ARK_PASSWORD"] = self._env
+        auth._file().unlink(missing_ok=True)
+
+    def test_default_password(self):
+        self.assertEqual(auth.source(), "default")
+        self.assertTrue(auth.insecure())
+        self.assertTrue(auth.verify("ark"))
+        self.assertFalse(auth.verify("Ark"))
+        self.assertFalse(auth.verify(""))
+
+    def test_env_password_replaces_the_default(self):
+        os.environ["ARK_PASSWORD"] = "a-longer-secret-1"
+        self.assertEqual(auth.source(), "env")
+        self.assertFalse(auth.insecure())
+        self.assertTrue(auth.verify("a-longer-secret-1"))
+        self.assertFalse(auth.verify("ark"))
+        os.environ["ARK_PASSWORD"] = "ark"
+        self.assertTrue(auth.insecure())                       # choosing the default on purpose is still insecure
+
+    def test_stored_password_beats_env_and_default(self):
+        os.environ["ARK_PASSWORD"] = "a-longer-secret-1"
+        auth.set_password("saved-password-77")
+        self.assertEqual(auth.source(), "file")
+        self.assertTrue(auth.verify("saved-password-77"))
+        self.assertFalse(auth.verify("a-longer-secret-1"))
+        self.assertEqual(oct(os.stat(auth._file()).st_mode & 0o777), "0o600")
+        self.assertNotIn("saved-password-77", auth._file().read_text())
+
+    def test_set_password_rules(self):
+        for bad in ("short", "ark", "x" * 300, 12345):
             with self.assertRaises(ValueError):
-                auth.set_password("short")
-            self.assertEqual(oct(os.stat(auth._file()).st_mode & 0o777), "0o600")
-        finally:
-            os.environ["ARK_PASSWORD"] = old
-            auth._file().unlink(missing_ok=True)
+                auth.set_password(bad)
+
+    def test_fingerprint_follows_the_password(self):
+        fp0 = auth.fingerprint()
+        auth.set_password("first-saved-pass")
+        fp1 = auth.fingerprint()
+        auth.set_password("second-saved-pass")
+        self.assertEqual(len({fp0, fp1, auth.fingerprint()}), 3)
+        sess = {"ok": True, "pv": auth.fingerprint()}
+        self.assertTrue(auth.logged_in(sess))
+        auth.set_password("third-saved-pass")
+        self.assertFalse(auth.logged_in(sess))
+        self.assertFalse(auth.logged_in({"ok": True}))
 
 
 class _App(BaseHTTPRequestHandler):

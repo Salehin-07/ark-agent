@@ -7,7 +7,7 @@
     ark providers                list / set / default / test / remove AI providers
     ark vm status|install|setup|upgrade|reset|shell|exec|list     manage the agent's Linux system
     ark env                      list / set / unset variables the agent's commands can read
-    ark passwd                   set the login password
+    ark passwd  set the login password
     ark doctor                   check that everything needed is in place
 """
 import argparse
@@ -340,7 +340,7 @@ def cmd_env(args):
 
 def cmd_passwd(args):
     if auth.source() == "env":
-        out("note: ARK_PASSWORD is set in the environment and takes precedence over the stored password.")
+        out("note: this saved password replaces the ARK_PASSWORD from the environment.")
     pw = args.password or getpass.getpass("new password: ")
     if not args.password and getpass.getpass("again: ") != pw:
         raise SystemExit("they do not match")
@@ -360,7 +360,8 @@ def cmd_doctor(args):
         bad += 0 if ok else 1
     rows = [r for r in providers.public_table(config.OWNER) if r["usable"]]
     out(f"  [{'ok' if rows else '!!'}] AI provider: " + (", ".join(r["id"] for r in rows) if rows else "none ready (ark providers set <id> --key ...)"))
-    out(f"  [{'ok' if auth.source() else '!!'}] password: {auth.source() or 'not set (one is generated on first start)'}")
+    out(f"  [{'!!' if auth.insecure() else 'ok'}] password: {auth.source()}" + (" (the default 'ark': change it with `ark passwd`)" if auth.insecure() else ""))
+    bad += 1 if auth.insecure() else 0
     try:
         import resource
         out(f"  [ok] this process uses {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024} MB at most (profile: {config.PROFILE})")

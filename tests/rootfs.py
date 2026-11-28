@@ -13,7 +13,7 @@ from pathlib import Path
 
 APPLETS = ("sh ash ls cat echo mkdir rm cp mv ln pwd env id uname sleep touch chmod head tail grep sed awk sort uniq wc tr "
            "find xargs date true false test printf kill ps basename dirname readlink tee seq expr diff which wget "
-           "cut printenv hostname stat dd").split()
+           "cut printenv hostname stat dd httpd nohup").split()
 
 
 def busybox_path():

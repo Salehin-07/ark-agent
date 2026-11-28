@@ -961,6 +961,51 @@ def t_skill(ctx, a):
     return ok(head + "\n" + body, title=f"Skill {a.get('name')}")
 
 
+def t_preview(ctx, a):
+    """Check that a web app the agent started answers, and hand back the link the person opens."""
+    from . import config
+    if not config.env_bool("ARK_PREVIEW", True):
+        return err("previews are turned off on this server (ARK_PREVIEW=0). Tell the person how to run the app themselves.")
+    try:
+        port = int(a.get("port"))
+    except (TypeError, ValueError):
+        return err("give the port the app listens on, a number from 1024 to 65535")
+    if not (1024 <= port <= 65535) or port == config.PORT:
+        return err(f"port {port} cannot be previewed: use 1024-65535 and not {config.PORT} (that is Ark-Agent itself)")
+    path = "/" + str(a.get("path") or "").lstrip("/")
+    if len(path) > 300 or any(c in path for c in " \r\n\x00"):
+        return err("that path is not valid")
+    import requests
+    t0 = time.time()
+    try:
+        r = requests.get(f"http://127.0.0.1:{port}{path}", timeout=(2, 8), allow_redirects=False, stream=True,
+                         headers={"Accept-Encoding": "identity", "User-Agent": "Ark-Agent-preview"})
+        body = r.raw.read(65536, decode_content=True)
+        r.close()
+    except requests.ConnectionError:
+        return err(f"nothing is listening on port {port}. Start the app with bash background=true (bound to 127.0.0.1 or "
+                   "0.0.0.0), give it a second, and call preview again. If it keeps failing read its output with bash_output.")
+    except requests.RequestException as e:
+        return err(f"the app on port {port} did not answer properly ({e.__class__.__name__}): check bash_output")
+    ms = int((time.time() - t0) * 1000)
+    ctype = r.headers.get("Content-Type", "?").split(";")[0]
+    text = body.decode("utf-8", "replace") if ("text" in ctype or "json" in ctype or "xml" in ctype) else ""
+    link = f"/preview/{port}{path}"
+    lines = [f"The app answers: HTTP {r.status_code} {ctype} in {ms} ms."]
+    m = re.search(r"<title[^>]*>(.*?)</title>", text, re.I | re.S)
+    if m:
+        lines.append("Page title: " + " ".join(m.group(1).split())[:100])
+    if r.status_code >= 500:
+        lines.append("It returned a server error. Start of the body:\n" + text[:400])
+    elif r.status_code in (301, 302, 303, 307, 308):
+        lines.append("It redirects to " + r.headers.get("Location", "?") + " (the preview rewrites that for you).")
+    if re.search(r"""(fetch|XMLHttpRequest|axios\.\w+|new WebSocket)\s*\(\s*[`'"]\/(?!\/)""", text) or "new WebSocket(" in text:
+        lines.append("Warning: the page calls absolute paths from JavaScript (fetch('/...')) or uses WebSockets. Those do not "
+                     "work behind the preview prefix: use relative URLs (fetch('api/x')) so the person sees a working page.")
+    lines.append(f"The person opens it at {link} on this site (same login). Put that link in your answer: [open the app]({link})")
+    return ok("\n".join(lines), title=f"Preview :{port}", detail=f"HTTP {r.status_code}", link=link)
+
+
 def t_ark_docs(ctx, a):
     from . import knowledge as kn
     return ok(kn.docs(a.get("topic")), title="Ark-Agent docs")
@@ -1033,6 +1078,14 @@ TOOLS = [
                     "matches a skill listed in the system prompt, then follow what it says.",
      "parameters": {"type": "object", "properties": {"name": {"type": "string", "description": "The skill's name."}},
                     "required": ["name"]}},
+    {"name": "preview", "kind": "net", "run": t_preview,
+     "description": "Show the person a web app you started in your VM. Call it after starting a server (bash background=true) "
+                    "on a port from 1024 to 65535: it checks that the app answers and returns the link the person opens "
+                    "(`/preview/<port>/` on this site, behind the same login). Always use it instead of describing a URL. "
+                    "Plain HTML, Flask, FastAPI, Express and similar work; WebSockets and absolute `fetch('/...')` do not.",
+     "parameters": {"type": "object", "properties": {
+         "port": {"type": "integer", "description": "The port the app listens on."},
+         "path": {"type": "string", "description": "Page to open, default /."}}, "required": ["port"]}},
     {"name": "ark_docs", "kind": "read", "run": t_ark_docs,
      "description": "Look up the Ark-Agent reference (the `ark` commands, settings, the VM, skills, providers) or a "
                     "topic such as low memory. Use it instead of guessing options. `ark` commands are typed by the person on the server; "
@@ -1081,7 +1134,7 @@ def title_for(name, args):
             "grep": lambda: f"Search {str(a.get('pattern', ''))[:40]}", "glob": lambda: f"Find {a.get('pattern', '')}",
             "ls": lambda: f"List {base}", "web_fetch": lambda: "Fetch " + (urlsplit(str(a.get("url", ""))).hostname or ""),
             "web_search": lambda: "Search: " + str(a.get("query", ""))[:60],
-            "skill": lambda: "Skill " + str(a.get("name", "")), "ark_docs": lambda: "Docs: " + str(a.get("topic", ""))[:40],
+            "skill": lambda: "Skill " + str(a.get("name", "")), "ark_docs": lambda: "Docs: " + str(a.get("topic", ""))[:40], "preview": lambda: "Preview :" + str(a.get("port", "")),
             "todo_write": lambda: "Update tasks", "ask_user": lambda: "Question", "exit_plan_mode": lambda: "Plan",
             "bash_output": lambda: "Output " + str(a.get("id", "")), "bash_kill": lambda: "Stop " + str(a.get("id", ""))
             }.get(name, lambda: name)()

@@ -11,7 +11,7 @@ services:
       - key: ARK_PASSWORD
         sync: false            # you are asked for it when the blueprint is created
       - key: ARK_DISTRO
-        value: debian          # or alpine (smaller and faster to build)
+        value: alpine          # or debian (glibc: the widest compatibility)
       # Optional: set one provider key here, or add it later on the Settings page.
       - key: GROQ_API_KEY
         sync: false

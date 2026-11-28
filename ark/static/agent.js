@@ -60,7 +60,7 @@
 
   /* ================= markdown -> DOM ================= */
   var INL = /`([^`\n]+)`|\*\*([^*\n]+?)\*\*|__([^_\n]+?)__|~~([^~\n]+?)~~|\*([^*\s][^*\n]*?)\*|(?:^|(?<=[\s(]))_([^_\n]+?)_(?![\w])|\[([^\]\n]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>)\]]+[^\s<>)\].,;:!?'"])/g;
-  function safeUrl(u) { return /^(https?:\/\/|mailto:)/i.test(u) ? u : null; }
+  function safeUrl(u) { return /^(https?:\/\/|mailto:|\/preview\/\d{4,5}\/)/i.test(u) ? u : null; }
   function inline(text, parent) {
     var last = 0, m;
     INL.lastIndex = 0;
@@ -315,6 +315,7 @@
     if (ui.detail) bits.push(ui.detail);
     if (ui.secs >= 1) bits.push(ui.secs.toFixed(1) + "s");
     r.meta.textContent = bits.join(" · ");
+    if (ui.link) { var open = el("a", "open", "Open"); open.href = ui.link; open.target = "_blank"; open.rel = "noopener"; r.meta.appendChild(document.createTextNode(bits.length ? " · " : "")); r.meta.appendChild(open); }
     r.body.textContent = ""; r.out = null;
     if (ui.diff) {
       var st = diffStat(ui.diff);
@@ -791,6 +792,7 @@
     api("/api/agent/state").then(function (info) {
       S.info = info;
       watchVm(info.vm);
+      $("warn").hidden = !info.insecure_password;
       var s = qs.get("s"), cwd = qs.get("cwd"), q = qs.get("q");
       var start = s ? openSession(s) : newChat(cwd);
       Promise.resolve(start).then(function () {

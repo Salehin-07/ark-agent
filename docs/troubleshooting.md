@@ -22,7 +22,7 @@ Put a proot binary somewhere and set `ARK_VM_PROOT=/path/proot`. For root filesy
 
 ## "Wrong password" or a lock-out
 
-Six wrong tries lock that address for 5 minutes (`ARK_LOGIN_ATTEMPTS`, `ARK_LOGIN_LOCKOUT`). If you lost the password: set `ARK_PASSWORD` and restart (it overrides the stored one), or run `ark passwd` on the server. If the password was generated on first start, it was printed once in the log.
+Six wrong tries lock that address for 5 minutes (`ARK_LOGIN_ATTEMPTS`, `ARK_LOGIN_LOCKOUT`). If you lost the password: run `ark passwd` on the server (`uv run ark passwd` from a checkout). A password saved that way or on the Settings page replaces `ARK_PASSWORD`, so changing the variable alone will not help once one was saved; deleting `<data>/state/auth.json` returns to `ARK_PASSWORD` (or the default `ark`).
 
 ## No answer from the agent, or "No AI provider is set up"
 
@@ -36,7 +36,7 @@ Settings > AI providers: add a key, Save, press **Test**. Or `ark providers`. A 
 
 The default is 120 s (max 900). The agent is told to use `background=true` for long jobs. Raise the default in Settings > Agent behaviour > Command timeout.
 
-## `apt-get` or `pip` is killed or very slow
+## `apt-get`, `apk` or `uv` is killed or very slow
 
 Out of memory or CPU. See [low-resource.md](low-resource.md). On 256 MB, install heavy things on a bigger machine or bake them into the image.
 

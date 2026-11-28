@@ -15,7 +15,7 @@ THEMES = ("dark", "light", "amber", "solarized", "dracula", "github", "ubuntu", 
 
 
 def _need_login():
-    if not session.get("ok"):
+    if not auth.logged_in(session):
         return jsonify(error="unauthorized"), 401
     return None
 
@@ -49,7 +49,7 @@ def get_settings():
         return e
     env = vmenv.load()
     return jsonify(agent=_providers_view(), vm=_vm_view(), env=sorted(env),
-                   password={"source": auth.source(), "min": config.MIN_PASSWORD},
+                   password={"source": auth.source(), "insecure": auth.insecure(), "min": config.MIN_PASSWORD},
                    theme=session.get("theme") or "dark", themes=THEMES, profile=config.PROFILE,
                    platform=config.PLATFORM or "", keepalive=config.KEEPALIVE)
 
@@ -169,16 +169,20 @@ def password():
     e = _need_login()
     if e:
         return e
-    if auth.source() == "env":
-        return jsonify(ok=False, message="the password is set by the ARK_PASSWORD variable: change it there"), 400
     d = request.get_json(silent=True) or {}
+    ip = request.remote_addr or "?"
+    if auth.locked(ip):
+        return jsonify(ok=False, message="too many wrong attempts: wait a few minutes"), 429
     if not auth.verify(str(d.get("current") or "")):
+        auth.failed(ip)
         return jsonify(ok=False, message="the current password is wrong"), 403
     try:
         auth.set_password(str(d.get("new") or ""))
     except ValueError as ex:
         return jsonify(ok=False, message=str(ex)), 400
-    return jsonify(ok=True, message="password changed")
+    auth.succeeded(ip)
+    auth.sign_in(session)              # this browser stays signed in; every other session is now invalid
+    return jsonify(ok=True, message="password changed; other devices were signed out", insecure=auth.insecure())
 
 
 @bp.post("/api/settings/theme")

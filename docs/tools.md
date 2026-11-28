@@ -15,6 +15,7 @@ Every tool acts inside the VM (or on the host in `ARK_SANDBOX=host`). A tool res
 | `ls` | List a directory, optionally as a tree (depth 1-3) | read |
 | `web_fetch` | Fetch a page or text file as plain text. The content is treated as untrusted data. Cloud metadata (link-local) addresses are refused | net |
 | `web_search` | Best-effort web search: titles, links, snippets | net |
+| `preview` | Show a web app the agent started: checks that it answers on `127.0.0.1:<port>` (1024-65535), warns about absolute `fetch('/...')` and WebSockets, and returns the `/preview/<port>/` link (the chat shows an *Open* button). Available in every mode | net |
 | `skill` | Load a skill (saved instructions and helper files). See [skills.md](skills.md) | meta |
 | `ark_docs` | Read this documentation by command or topic, so the agent does not guess | meta |
 | `todo_write` | Keep a visible task list for multi-step work | meta |

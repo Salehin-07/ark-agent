@@ -9,10 +9,10 @@ Environment variables (the full list with defaults is in ``docs/configuration.md
                        a persistent disk to keep chats and work across deploys.
 ``ARK_VM_DIR``         Where the VM's root filesystem lives (default ``<data>/vm``). The Docker image bakes the VM
                        into ``/opt/ark/vm`` so a fresh deploy has it ready at once.
-``ARK_PASSWORD``       The login password. If unset, a random one is generated on first start and printed once.
+``ARK_PASSWORD``       The login password. If unset the default ``ark`` is used (and every page warns until changed).
 ``ARK_SANDBOX``        ``vm`` (default: commands and files live inside the VM) or ``host`` (the container itself is
                        the sandbox; for hosts where proot cannot run, and for tests).
-``ARK_DISTRO``         ``debian`` (default), ``alpine``, ``ubuntu`` or ``arch``, optionally ``name:release``.
+``ARK_DISTRO``         ``alpine`` (default), ``debian`` or ``ubuntu``, optionally ``name:release``.
 ``ARK_PORT`` / ``PORT``, ``ARK_HOST``  Where the web server listens (default 0.0.0.0:5000).
 """
 import os

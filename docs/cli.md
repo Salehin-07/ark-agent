@@ -1,6 +1,6 @@
 # The `ark` command
 
-`ark` runs on the server (or your own machine). It is not available inside the agent's VM, and the agent knows that.
+`ark` runs on the server (or your own machine; from a checkout prefix it with `uv run`). It is not available inside the agent's VM, and the agent knows that.
 
 ```
 ark serve [--host H] [--port P] [--server builtin]
@@ -45,7 +45,7 @@ The first provider that becomes ready is made the default. A key can also come f
 | Action | What it does |
 |---|---|
 | `status [--long]` | State, system, proot version, whether base tools were installed. `--long` also measures disk use |
-| `install [NAME[:RELEASE]]` | Download and set up the Linux system, then install the base tools. Waits and prints progress |
+| `install [NAME[:RELEASE]]` | Download and set up the Linux system (Alpine unless told otherwise), then install the base tools and uv. Waits and prints progress |
 | `setup [PROFILE...]` | Install package profiles (`base`, `node`, `build`, `db`, `extra`), then run `~/.ark/setup.sh` if it exists |
 | `upgrade` | Upgrade the system's packages in place (`apt-get upgrade` / `apk upgrade`) |
 | `reset [--wipe-home] [--no-install] [--yes] [NAME]` | Delete the system and install a fresh one. The agent's home folder is **kept** unless `--wipe-home` |
@@ -62,7 +62,7 @@ Variables the agent's commands can read (`GITHUB_TOKEN`, ...). `ark env set NAME
 
 ## `ark passwd`
 
-Sets the login password (asks twice, or give it as an argument). If `ARK_PASSWORD` is set in the environment it still wins, and the command says so.
+Sets the login password (asks twice, or give it as an argument; at least 8 characters, and not `ark`). The saved password replaces `ARK_PASSWORD` and the built-in default, and signs every browser out.
 
 ## `ark doctor`
 

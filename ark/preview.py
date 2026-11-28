@@ -14,7 +14,7 @@ import re
 import requests
 from flask import Blueprint, Response, abort, request, session, stream_with_context
 
-from . import config
+from . import auth, config
 
 bp = Blueprint("preview", __name__)
 HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers", "transfer-encoding",
@@ -42,7 +42,7 @@ def rewrite(body, ctype, prefix):
 def proxy(port, path):
     if not config.env_bool("ARK_PREVIEW", True):
         abort(404)
-    if not session.get("ok"):
+    if not auth.logged_in(session):
         return Response("sign in first", 401, mimetype="text/plain")
     if not allowed_port(port):
         return Response("that port cannot be previewed (use 1024-65535, not Ark-Agent's own port)", 400, mimetype="text/plain")

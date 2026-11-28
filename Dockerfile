@@ -1,20 +1,25 @@
 # Ark-Agent: the agent, its web UI, and a Linux VM baked in at build time.
-#   docker build -t ark-agent .                          (Debian VM)
-#   docker build --build-arg ARK_DISTRO=alpine -t ark-agent .
+#   docker build -t ark-agent .                                   (Alpine VM, the default)
+#   docker build --build-arg ARK_DISTRO=debian -t ark-agent .
 #   docker run -p 5000:5000 -e ARK_PASSWORD=... -v ark-data:/data ark-agent
 FROM python:3.13-slim
 
-ARG ARK_DISTRO=debian
+# uv builds the environment from uv.lock: reproducible, and much faster than pip
+COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /uvx /bin/
+
+ARG ARK_DISTRO=alpine
 ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_NO_PROGRESS=1 \
     MALLOC_ARENA_MAX=2 \
     ARK_DATA_DIR=/data \
     ARK_VM_DIR=/opt/ark/vm \
     ARK_DISTRO=${ARK_DISTRO} \
     ARK_DOCS_DIR=/app/docs \
-    ARK_PROFILE=low
+    ARK_PROFILE=low \
+    PATH="/app/.venv/bin:$PATH"
 
 # git/curl for the server side, util-linux (setpriv) to drop privileges, tar/xz for root filesystems,
 # proot from the distro as the fallback on CPUs where no static build exists (arm64).
@@ -25,15 +30,14 @@ RUN apt-get update \
  && mkdir -p /data /opt/ark && chown -R ark:ark /data /opt/ark
 
 WORKDIR /app
-COPY requirements.txt .
-RUN pip install -r requirements.txt
-
-COPY pyproject.toml README.md LICENSE ./
+# dependencies first (cached until pyproject.toml or uv.lock change), then the code
+COPY pyproject.toml uv.lock README.md ./
+RUN uv sync --frozen --no-dev --no-install-project
 COPY ark ./ark
 COPY docs ./docs
-COPY *.md ./
+COPY *.md LICENSE ./
 COPY deploy/entrypoint.sh /usr/local/bin/ark-entrypoint
-RUN pip install --no-deps . && chmod +x /usr/local/bin/ark-entrypoint
+RUN uv sync --frozen --no-dev && chmod +x /usr/local/bin/ark-entrypoint
 
 # Bake the VM into the image so a fresh deploy has its Linux system and base tools at once. This can fail on a build
 # machine that forbids ptrace; that is not fatal: the first start sets the VM up in the background instead.

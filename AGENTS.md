@@ -3,16 +3,17 @@
 Instructions for AI coding agents (and people) working on this repository.
 
 ## What this is
-Ark-Agent: a small, self-hosted autonomous coding agent with its own proot Linux VM, a Flask web UI and a CLI, built to run on 256-512 MB. Python 3.11+, Flask, requests, gunicorn. No database, no front-end build.
+Ark-Agent: a small, self-hosted autonomous coding agent with its own proot Linux VM, a Flask web UI and a CLI, built to run on 256-512 MB. Python 3.11+, managed with uv (`uv.lock`), Flask, requests, gunicorn. No database, no front-end build.
 
 ## Layout
 `ark/` the package (see docs/architecture.md), `ark/static` and `ark/templates` the UI, `tests/` unit, VM and jsdom tests, `docs/` the documentation, `deploy/` the container entrypoint.
 
 ## Commands
 ```bash
-ruff check ark tests
-python -m unittest discover -s tests
-ARK_TEST_BUSYBOX=... ARK_VM_PROOT=... python -m unittest test_vm     # real VM tests (from tests/)
+uv sync
+uv run ruff check ark tests
+uv run python -m unittest discover -s tests
+ARK_TEST_BUSYBOX=... ARK_VM_PROOT=... uv run python -m unittest discover -s tests -p "test_vm.py"   # real VM tests
 node tests/js/agent_check.js && node tests/js/settings_check.js      # needs jsdom
 ```
 

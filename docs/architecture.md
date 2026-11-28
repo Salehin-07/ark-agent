@@ -25,7 +25,7 @@
 | Module | Role |
 |---|---|
 | `config.py` | Environment-driven settings, paths, platform detection. Imports nothing heavy |
-| `auth.py` | The one password (env or PBKDF2 hash), login rate limiting |
+| `auth.py` | The one password (saved PBKDF2 hash, else `ARK_PASSWORD`, else the default), session fingerprints, login rate limiting |
 | `app.py`, `wsgi.py`, `gunicorn_conf.py` | The Flask app and how it is served |
 | `web.py` | The agent's HTTP API: sessions, send, stream, cancel, answer, fork, export, models, file suggestions |
 | `settings_api.py` | Providers, options, VM actions, environment variables, password, theme |
@@ -49,7 +49,7 @@
 ## State on disk (`ARK_DATA_DIR`)
 
 ```
-state/            secret.key, auth.json (password hash), vm-env.json        mode 0700; no tool can read it
+state/            secret.key, auth.json (saved password hash), vm-env.json  mode 0700; no tool can read it
 agent/providers.json                                                        provider keys and options, mode 0600
 agent/users/ark/  sessions/*.jsonl, index, checkpoints                      chats
 home/             the agent's /root (work/, .ark/, dotfiles)
@@ -70,7 +70,7 @@ The `users/ark` path is a leftover of the multi-user design the agent code came 
 | `/agent`, `/settings` | The pages |
 | `/api/agent/*` | Chats, streaming, models, file suggestions |
 | `/api/settings`, `/api/settings/*`, `/api/vm`, `/api/vm/<action>` | Settings and the VM |
-| `/preview/<port>/...` | Reverse proxy to an app in the VM (own CSRF/CSP rules: it is the agent's content) |
+| `/preview/<port>/...` | Reverse proxy to an app in the VM (own CSRF/CSP rules: it is the agent's content). The agent reaches it through the `preview` tool |
 
 All `/api` calls need the session cookie. State-changing requests are refused when `Sec-Fetch-Site: cross-site` or when `Origin` does not match the host.
 

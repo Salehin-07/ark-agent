@@ -7,9 +7,9 @@ Ark-Agent is one container (or one Python process) listening on `PORT`. It needs
 | **Render** | The easiest. `render.yaml` is a free-plan blueprint (Docker runtime, health check `/healthz`). Render sets `PORT`, `RENDER_*` and HTTPS; Ark-Agent detects it, trusts the proxy headers, marks cookies `Secure` and turns on the keep-alive ping |
 | **Fly.io, Railway, Koyeb, Heroku, Cloud Run, Azure Container Apps** | Deploy the Dockerfile. All are detected for proxy headers. Mount a volume at `/data` where the host offers one |
 | **Any VPS** | `docker compose up -d` behind Caddy or nginx for HTTPS, or run `ark serve` under systemd (below) |
-| **Your own machine, a phone with Termux** | `pip install .` then `ark serve`. Termux needs `proot` installed; `ARK_VM_PROOT` points at it |
+| **Your own machine, a phone with Termux** | `uv sync` then `uv run ark serve`. Termux needs `proot` installed; `ARK_VM_PROOT` points at it |
 
-Set `ARK_PASSWORD` to something long. The agent runs commands, so the login is the front door: put it behind HTTPS (every managed host does this for you).
+Set `ARK_PASSWORD` to something long. Without it the default password **`ark`** is used: fine for a first look on your own machine, not for anything reachable from the internet (the pages and the log warn until you change it in Settings > Account). The agent runs commands, so the login is the front door: put it behind HTTPS (every managed host does this for you).
 
 ## Free tiers and what gets lost
 
@@ -29,14 +29,14 @@ Ark-Agent 1.0 has no built-in encrypted backup of the data folder (Rconsole has 
 ## Docker
 
 ```bash
-docker build -t ark-agent .                                    # Debian VM baked in
-docker build --build-arg ARK_DISTRO=alpine -t ark-agent .      # Alpine: smaller, quicker
+docker build -t ark-agent .                                    # Alpine VM baked in (default: small and quick)
+docker build --build-arg ARK_DISTRO=debian -t ark-agent .      # Debian: glibc, widest compatibility
 docker run -d -p 5000:5000 -e ARK_PASSWORD=... -v ark-data:/data --memory 512m --cpus 0.5 ark-agent
 ```
 
 The entrypoint fixes the ownership of `/data` and then drops to an unprivileged user (`ark`, uid 1000); set `ARK_RUN_AS_ROOT=1` only if you must. If the image build forbids `ptrace`, the VM is not baked in and is installed on first start instead (look for "VM could not be baked in" in the build log).
 
-Memory limits: `--memory 256m` works for the server and light work; `apt-get` and `pip install` of large packages are what need more. See [low-resource.md](low-resource.md).
+Memory limits: `--memory 256m` works for the server and light work; installing system packages and compiling Python or Node packages are what need more. See [low-resource.md](low-resource.md).
 
 ## systemd (no Docker)
 
@@ -50,7 +50,7 @@ User=ark
 WorkingDirectory=/opt/ark-agent
 Environment=ARK_DATA_DIR=/var/lib/ark-agent PORT=5000
 EnvironmentFile=/etc/ark-agent.env
-ExecStart=/opt/ark-agent/.venv/bin/ark serve
+ExecStart=/opt/ark-agent/.venv/bin/ark serve          # after `uv sync` in /opt/ark-agent
 Restart=on-failure
 MemoryMax=512M
 

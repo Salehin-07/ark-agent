@@ -13,11 +13,15 @@
 </head>
 <body class="ui settings">
   <header class="top">
-    <a class="back" href="/agent" aria-label="Back to the agent">&larr; Agent</a>
+    <a class="back" href="/agent" aria-label="Back to the agent"><span aria-hidden="true">&larr;</span> Agent</a>
     <h1>Settings</h1>
     <form method="post" action="/logout"><button class="btn ghost" type="submit">Sign out</button></form>
   </header>
-  <main id="root" aria-live="polite"><p class="note">Loading…</p></main>
+  <div id="warn" role="alert" hidden></div>
+  <div class="layout">
+    <nav id="nav" aria-label="Settings sections"></nav>
+    <main id="root"><p class="note">Loading…</p></main>
+  </div>
   <footer class="foot">Ark-Agent v{{ version }} · Made by Md Abu Salehin</footer>
   <div id="toast" role="status"></div>
   <script src="/static/settings.js?v={{ v }}" defer></script>

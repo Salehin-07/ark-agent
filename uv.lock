@@ -12,7 +12,7 @@ dependencies = [
     { name = "requests" },
 ]
 
-[package.optional-dependencies]
+[package.dev-dependencies]
 dev = [
     { name = "ruff" },
 ]
@@ -22,9 +22,10 @@ requires-dist = [
     { name = "flask", specifier = ">=3.0" },
     { name = "gunicorn", marker = "sys_platform != 'win32'", specifier = ">=22.0" },
     { name = "requests", specifier = ">=2.31" },
-    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.5" },
 ]
-provides-extras = ["dev"]
+
+[package.metadata.requires-dev]
+dev = [{ name = "ruff", specifier = ">=0.5" }]
 
 [[package]]
 name = "blinker"

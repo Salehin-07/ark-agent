@@ -1,11 +1,13 @@
 """One account, one password.
 
-Where the password comes from, in this order:
+Which password is in force, strongest first:
 
-1. ``ARK_PASSWORD`` in the environment (wins; change it by changing the variable).
-2. ``<data>/state/auth.json`` (a salted PBKDF2 hash, written by ``ark passwd`` or the settings page).
-3. Neither: a random password is generated on first start and printed once in the server log.
+1. a password saved by ``ark passwd`` or the settings page (a salted PBKDF2 hash in ``<data>/state/auth.json``);
+2. ``ARK_PASSWORD`` in the environment;
+3. nothing configured: the built-in default, ``ark``. It lets a fresh install be opened at once, and every page then
+   warns until it is changed. **Change it before exposing the site** (``ark passwd`` or Settings > Account).
 
+Sessions carry a fingerprint of the password in force, so changing the password signs every other browser out.
 Login attempts are rate limited per client address. Everything here is stdlib only.
 """
 import hashlib
@@ -32,11 +34,20 @@ def _hash(password, salt, iters=_ITER):
     return hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iters).hex()
 
 
+DEFAULT_PASSWORD = "ark"
+
+
 def source():
-    """``"env"``, ``"file"`` or ``None`` (nothing configured yet)."""
-    if os.environ.get("ARK_PASSWORD"):
-        return "env"
-    return "file" if _read_file() else None
+    """Which password is in force: ``"file"``, ``"env"`` or ``"default"``."""
+    if _read_file():
+        return "file"
+    return "env" if os.environ.get("ARK_PASSWORD") else "default"
+
+
+def insecure():
+    """True while the password is the well-known default (also when ``ARK_PASSWORD`` is set to it)."""
+    src = source()
+    return src == "default" or (src == "env" and os.environ.get("ARK_PASSWORD") == DEFAULT_PASSWORD)
 
 
 def _read_file():
@@ -50,11 +61,13 @@ def _read_file():
 
 
 def set_password(password):
-    """Store a new password (hashed). Raises ``ValueError`` if it is too short."""
+    """Save a new password (hashed). Raises ``ValueError`` if it is too short, too long or the default."""
     if not isinstance(password, str) or len(password) < config.MIN_PASSWORD:
         raise ValueError(f"the password must be at least {config.MIN_PASSWORD} characters")
     if len(password) > 256:
         raise ValueError("the password is too long (256 characters at most)")
+    if password == DEFAULT_PASSWORD:
+        raise ValueError("choose something other than the default password")
     config.ensure_private_dir(config.STATE_DIR)
     salt = secrets.token_bytes(16)
     data = {"salt": salt.hex(), "iter": _ITER, "hash": _hash(password, salt), "changed": int(time.time())}
@@ -65,31 +78,45 @@ def set_password(password):
     os.replace(tmp, _file())
 
 
-def bootstrap():
-    """Make sure a password exists. Returns the generated one (to print once) or ``None``."""
-    if source():
-        return None
-    pw = secrets.token_urlsafe(12)
-    set_password(pw)
-    return pw
+def _digest(text):
+    return hashlib.sha256(text.encode("utf-8")).digest()
 
 
 def verify(password):
     if not isinstance(password, str) or not password or len(password) > 1024:
         return False
+    d = _read_file()
+    if d:
+        try:
+            want = d["hash"]
+            got = _hash(password, bytes.fromhex(d["salt"]), int(d.get("iter") or _ITER))
+        except (ValueError, KeyError, TypeError):
+            return False
+        return hmac.compare_digest(want, got)
+    # compare digests so neither the length nor the content of the real password leaks through timing
+    real = os.environ.get("ARK_PASSWORD") or DEFAULT_PASSWORD
+    return hmac.compare_digest(_digest(password), _digest(real))
+
+
+def fingerprint():
+    """A short value that changes whenever the password in force changes (kept in the session cookie)."""
+    d = _read_file()
+    if d:
+        return "f" + d["hash"][:16]
     env = os.environ.get("ARK_PASSWORD")
     if env:
-        # compare digests so neither the length nor the content of the real password leaks through timing
-        return hmac.compare_digest(hashlib.sha256(password.encode()).digest(), hashlib.sha256(env.encode()).digest())
-    d = _read_file()
-    if not d:
-        return False
-    try:
-        want = d["hash"]
-        got = _hash(password, bytes.fromhex(d["salt"]), int(d.get("iter") or _ITER))
-    except (ValueError, KeyError, TypeError):
-        return False
-    return hmac.compare_digest(want, got)
+        return "e" + hashlib.sha256(b"ark-fp:" + env.encode()).hexdigest()[:16]
+    return "default"
+
+
+def logged_in(session):
+    """Is this session signed in with the password that is in force right now?"""
+    return bool(session.get("ok")) and hmac.compare_digest(str(session.get("pv", "")), fingerprint())
+
+
+def sign_in(session):
+    session["ok"] = True
+    session["pv"] = fingerprint()
 
 
 # ------------------------------------------------------------------------------- brute-force guard

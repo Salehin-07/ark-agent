@@ -13,8 +13,8 @@ Ark-Agent is the agent from [Rconsole](https://github.com/Salehin-07/rconsole-ar
 | | |
 |---|---|
 | Server memory at idle | about 65 MB (gunicorn master 26 MB + one worker 39 MB, measured) |
-| Dependencies | Flask, requests, gunicorn. No database, no frontend build step, no Node.js on the server |
-| The VM | [proot](https://proot-me.github.io/) path translation: no privileges, no daemon, **zero memory while idle**; an Alpine system is under 10 MB, Debian about 150 MB on disk |
+| Dependencies | Flask, requests, gunicorn, managed with [uv](https://docs.astral.sh/uv/) and a lockfile. No database, no frontend build step, no Node.js on the server |
+| The VM | [proot](https://proot-me.github.io/) path translation: no privileges, no daemon, **zero memory while idle**. Alpine (the default) is a few MB on disk; Debian and Ubuntu are larger but use glibc |
 | CPU | one worker process, many threads; every wait is a blocking wait, nothing polls |
 
 Details and tuning: [docs/low-resource.md](docs/low-resource.md).
@@ -24,7 +24,7 @@ Details and tuning: [docs/low-resource.md](docs/low-resource.md).
 ### Render (free plan, 512 MB)
 
 1. Fork this repository, then in Render choose **New > Blueprint** and point it at your fork (it reads [render.yaml](render.yaml)).
-2. Enter `ARK_PASSWORD` when asked. Deploy.
+2. Enter `ARK_PASSWORD` when asked (leave it empty and the default password is `ark`: the site warns until you change it). Deploy.
 3. Open the site, sign in, open **Settings**, add an API key for a provider (several have free tiers), and start a chat.
 
 The Linux system is baked into the Docker image when it can be, otherwise it is installed in the background on first start (a few minutes at 0.1 CPU; the page tells you). Render's free disk is not persistent, so chats and files reset on each deploy: see [docs/deploy.md](docs/deploy.md) for what that means and the options.
@@ -36,27 +36,32 @@ cp .env.example .env          # set ARK_PASSWORD and, optionally, a provider key
 docker compose up -d          # http://localhost:5000
 ```
 
-or `docker run -p 5000:5000 -e ARK_PASSWORD=... -v ark-data:/data ark-agent`. Alpine instead of Debian: `--build-arg ARK_DISTRO=alpine`.
+or `docker run -p 5000:5000 -e ARK_PASSWORD=... -v ark-data:/data ark-agent`. Debian instead of Alpine: `--build-arg ARK_DISTRO=debian`.
 
-### Without Docker (Linux)
+### Without Docker (Linux), with [uv](https://docs.astral.sh/uv/)
 
 ```bash
-pip install .                 # or: pip install -r requirements.txt
+git clone https://github.com/Salehin-07/ark-agent && cd ark-agent
+uv sync                                    # creates .venv from uv.lock
 export ARK_PASSWORD='something-long'
-ark providers set groq --key gsk_...       # or use the Settings page later
-ark vm install                # downloads the Linux system (Debian by default) and a static proot
-ark serve                     # http://localhost:5000
+uv run ark providers set groq --key gsk_...   # or use the Settings page later
+uv run ark vm install                      # downloads the Linux system (Alpine by default) and a static proot
+uv run ark serve                           # http://localhost:5000
 ```
 
-Terminal only, no web server: `ark chat`, or one headless turn with `ark run --mode auto "add tests for utils.py"`.
+No clone needed to try it: `uvx --from git+https://github.com/Salehin-07/ark-agent ark serve`.
+
+Terminal only, no web server: `uv run ark chat`, or one headless turn with `uv run ark run --mode auto "add tests for utils.py"`.
 
 ## What it can do
 
-- **Real tools in its own VM**: `bash` (foreground and background), `read`, `write`, `edit` (exact-match, with undo), `grep`, `glob`, `ls`, `web_fetch`, `web_search`, task lists, questions to you, skills. See [docs/tools.md](docs/tools.md).
+- **Real tools in its own VM**: `bash` (foreground and background), `read`, `write`, `edit` (exact-match, with undo), `grep`, `glob`, `ls`, `web_fetch`, `web_search`, `preview`, task lists, questions to you, skills. See [docs/tools.md](docs/tools.md).
+- **It knows who and where it is**: its prompt says what Ark-Agent is, what its VM can and cannot do, which commands are its own and which are yours, and how to work effectively on a tiny machine (batch tool calls, small outputs, one heavy process at a time, look facts up, verify before claiming).
+- **Python the fast way**: [uv](https://docs.astral.sh/uv/) is installed in the VM and the agent is told to use it instead of pip and venv.
 - **Any model**: Anthropic, OpenAI, OpenRouter, Hugging Face, Groq, Gemini, DeepSeek, Mistral, xAI, Together, Cerebras, Fireworks, NVIDIA NIM, OpenCode Zen, Ollama, LM Studio, or any OpenAI-compatible or Anthropic-style endpoint you add. See [docs/providers.md](docs/providers.md).
 - **Four modes**: `plan` (read-only), `ask` (asks before edits and commands), `edit`, `auto`.
 - **Chats like a modern agent**: saved sessions, search, continue, fork, undo, export, context meter with automatic compaction, `/` commands, `@file` mentions, project instructions (`AGENTS.md`), custom commands and [skills](docs/skills.md) (compatible with Claude Code / OpenCode skill folders).
-- **See what it builds**: apps it starts in the VM open at `/preview/<port>/` on the same site, behind the same login.
+- **See what it builds**: the agent starts an app in the VM and calls its `preview` tool, which checks the app answers and gives you a link (`/preview/<port>/` on the same site, behind the same login).
 - **A phone-friendly UI** with 17 themes, a settings page for providers, the VM, environment variables and your password.
 - **A CLI**: `ark serve | run | chat | sessions | providers | vm | env | passwd | doctor`. See [docs/cli.md](docs/cli.md).
 

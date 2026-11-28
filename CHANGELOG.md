@@ -12,9 +12,12 @@ First release: the agent of [Rconsole](https://github.com/Salehin-07/rconsole-ar
 - The proot VM machinery: distro resolvers with published checksums, strict extraction, resolv.conf and apt fixes, the shims, the safe `/proc` view, the seccomp fallback.
 
 ### New
-- **One VM, installed at deploy time**: baked into the Docker image, with a background install on first start as the fallback; base tools installed automatically; package profiles; `~/.ark/setup.sh`; in-place upgrades; resets that keep the home folder.
-- A **single-account design**: password from `ARK_PASSWORD` or a hash in the data folder (generated and printed once if neither), PBKDF2, login lock-out, CSRF guard, strict CSP.
-- A **settings page** (providers, agent behaviour, VM, environment variables, password, theme) and a login page, replacing Rconsole's dashboard.
+- **One VM, installed at deploy time**: Alpine by default (Debian and Ubuntu available), baked into the Docker image, with a background install on first start as the fallback; base tools and **uv** installed automatically; package profiles; `~/.ark/setup.sh`; in-place upgrades; resets that keep the home folder.
+- **uv everywhere**: the project is managed with uv (`uv.lock`, `uv sync`, `uv run`; CI and the Docker build use it), uv is preinstalled in the VM (package or checksum-verified static build), and the agent is told to use it instead of pip and venv.
+- **The agent knows itself**: a rewritten prompt covering who and what it is, its system, how its commands differ from the `ark` commands, and how to be effective and efficient on tiny hardware.
+- **`preview` tool**: the agent starts an app, the tool checks that it answers (and warns about absolute `fetch('/...')` and WebSockets), and returns the link; the chat shows an Open button.
+- A **single-account design**: a saved password (PBKDF2 hash in the data folder), else `ARK_PASSWORD`, else the default password `ark`, which every page and the log warn about until it is changed; login lock-out, CSRF guard, strict CSP; sessions are invalidated when the password changes.
+- A **responsive settings page** (providers, agent behaviour, VM, environment variables, password with confirmation, theme) with section navigation, and a login page, replacing Rconsole's dashboard. The theme selector works on the settings and the chat page.
 - The **`ark` CLI**: `serve`, `run` (headless), `chat`, `sessions`, `providers`, `vm`, `env`, `passwd`, `doctor`.
 - **Preview proxy** (`/preview/<port>/`) so you can open what the agent builds.
 - **Host mode** (`ARK_SANDBOX=host`) for hosts where proot cannot run.

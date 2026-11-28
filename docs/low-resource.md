@@ -34,7 +34,7 @@ Be honest about the agent's own workload; these happen *inside* the VM and share
 | Task | Cost | Advice |
 |---|---|---|
 | `apt-get install` / `apk add` | CPU-bound, a minute or more at 0.1 CPU, plus disk | Bake what you need (`ARK_VM_PROFILES`, `~/.ark/setup.sh`) |
-| `pip install` of packages with native code, `npm install` of large trees | Memory spikes of 200-500 MB (compilers, bundlers) | Prefer wheels; install on a bigger machine for heavy projects; use Alpine's `apk add py3-...` where it exists |
+| `uv add` / `uv pip install` of packages with native code, `npm install` of large trees | Memory spikes of 200-500 MB (compilers, bundlers) | Prefer wheels (uv picks them); install on a bigger machine for heavy projects; use Alpine's `apk add py3-...` where it exists |
 | Compiling (`gcc`, `cargo`, `webpack`) | The usual OOM killers on 256 MB | Avoid, or raise the limit temporarily |
 | Running a web app plus a database | Each is a process | Use SQLite |
 | Many parallel chats | `max_runs` (default 2) caps simultaneous turns | Leave it low |
@@ -45,7 +45,7 @@ The agent is told the size of the machine in its manual ("avoid heavy builds, bi
 
 | Setting | Suggestion |
 |---|---|
-| `ARK_DISTRO=alpine` | Smallest image, fastest install, least disk. Use Debian if you hit musl problems with Python wheels |
+| `ARK_DISTRO=alpine` | The default: smallest image, fastest install, least disk. Use `debian` if you hit musl problems with Python wheels |
 | `ARK_PROFILE=low` | The default |
 | `ARK_VM_PROFILES` | Leave empty; add `node` or `build` only if you need them |
 | Agent behaviour > parallel chats | 1 on 256 MB |

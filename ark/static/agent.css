@@ -1,8 +1,10 @@
 /* Agent page (v1.5.8). Layout follows what people already know from Claude, ChatGPT and Gemini: a quiet chat list,
    one centred reading column, assistant text without a bubble, and a floating composer that holds the pickers.
    Colours come only from tokens.css, so every theme is coherent. */
-body.ag { height: 100%; overflow: hidden; font-size: 15px; }
-body.ag #app { display: flex; flex-direction: row; height: 100dvh; width: 100%; position: static; overscroll-behavior: auto; background: var(--s0); }
+body.ag { height: 100%; overflow: hidden; font-size: 15px; display: flex; flex-direction: column; }
+#warn { flex: none; padding: max(8px, env(safe-area-inset-top)) 14px 8px; background: var(--warn-bg); color: var(--warn); font-size: 13.5px; text-align: center; }
+#warn a { color: inherit; font-weight: 650; }
+body.ag #app { display: flex; flex-direction: row; flex: 1; min-height: 0; height: auto; width: 100%; position: static; overscroll-behavior: auto; background: var(--s0); }
 .ag svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 :root { --col: 760px; }
 
@@ -250,3 +252,5 @@ button { cursor: pointer; touch-action: manipulation; } button:disabled { cursor
 
 .brand { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 6px; color: var(--text); font-weight: 650; font-size: 14.5px; letter-spacing: .1px; }
 .brand img { border-radius: 6px; }
+.tool .meta a.open { color: var(--accent); font-weight: 600; text-decoration: none; }
+.tool .meta a.open:hover { text-decoration: underline; }

@@ -539,6 +539,10 @@ def _vm_env(probe=False):
         "DEBIAN_FRONTEND": "noninteractive", "NEEDRESTART_MODE": "a", "APT_LISTCHANGES_FRONTEND": "none",
         # inside a throwaway VM "externally managed" Python is only an obstacle
         "PIP_BREAK_SYSTEM_PACKAGES": "1", "PIP_ROOT_USER_ACTION": "ignore", "PIP_DISABLE_PIP_VERSION_CHECK": "1",
+        # uv: use the VM's own Python (no multi-hundred-MB downloads), copy instead of hard-link (proot and overlay
+        # filesystems dislike links), and allow `uv pip install --system` in a throwaway VM
+        "UV_PYTHON_PREFERENCE": "system", "UV_LINK_MODE": "copy", "UV_BREAK_SYSTEM_PACKAGES": "1",
+        "UV_NO_PROGRESS": "1", "UV_CACHE_DIR": f"{VM_HOME}/.cache/uv",
     }
     if _seccomp_off():
         env["PROOT_NO_SECCOMP"] = "1"
@@ -805,6 +809,11 @@ def provision(profiles=None, log=None):
         code, out = _run_unlocked(cmd, timeout=3600) if cmd else (0, "")
         ok = code == 0
         script = config.HOME_DIR / setup.USER_SCRIPT
+        if ok and "base" in names:
+            c_uv, o_uv = _run_unlocked(setup.UV_SCRIPT, timeout=600)
+            out += "\n--- uv ---\n" + o_uv
+            if c_uv != 0:
+                _log("uv could not be installed (the agent can still use pip or install it later): " + o_uv.strip()[-200:])
         if ok and script.is_file():
             code2, out2 = _run_unlocked(f"sh {VM_HOME}/{setup.USER_SCRIPT}", timeout=3600)
             out += "\n--- ~/.ark/setup.sh ---\n" + out2

@@ -4,8 +4,8 @@ Each entry knows how to *resolve* a root-filesystem tarball for the current CPU 
 plus the SHA-256 published by the distribution itself (never a value baked in here, so releases keep working as
 they roll).
 
-    ARK_DISTRO=debian             Debian stable (default)
-    ARK_DISTRO=alpine             Alpine (tiny, fastest)
+    ARK_DISTRO=alpine             Alpine (default: tiny and fast)
+    ARK_DISTRO=debian             Debian stable (glibc: the widest compatibility)
     ARK_DISTRO=debian:bookworm    a specific Debian release
     ARK_DISTRO=ubuntu:24.04       a specific Ubuntu release
 
@@ -236,24 +236,24 @@ _RESOLVERS = {
 }
 
 CATALOG = {
+    "alpine": Distro(
+        "alpine", "Alpine Linux", "alpine",
+        "tiny and the fastest to set up (default)", "~3 MB", "latest",
+        "latest, a branch like 3.24 / edge, or exactly 3.23.5", "apk", ("alp",)),
     "debian": Distro(
         "debian", "Debian", "debian",
-        "the universal OS: huge package archive, rock solid (default)", "~90 MB", "trixie",
+        "the universal OS: huge package archive, glibc, rock solid", "~90 MB", "trixie",
         "a codename: trixie (13, default), bookworm (12), sid", "apt", ("deb",)),
     "ubuntu": Distro(
         "ubuntu", "Ubuntu", "debian",
         "familiar apt system, newest LTS by default", "~35 MB", "lts",
         "lts (default), or 24.04 / 22.04 …", "apt", ("ubu",)),
-    "alpine": Distro(
-        "alpine", "Alpine Linux", "alpine",
-        "tiny and the fastest to set up", "~3 MB", "latest",
-        "latest, a branch like 3.24 / edge, or exactly 3.23.5", "apk", ("alp",)),
 }
 
-DEFAULT_DISTRO = (os.environ.get("ARK_DISTRO") or "debian").strip().lower()    # "debian" or "debian:bookworm"
+DEFAULT_DISTRO = (os.environ.get("ARK_DISTRO") or "alpine").strip().lower()    # "alpine", or "debian:bookworm" ...
 if DEFAULT_DISTRO.partition(":")[0] not in CATALOG and DEFAULT_DISTRO.partition(":")[0] not in {
         a for d in CATALOG.values() for a in d.aliases}:
-    DEFAULT_DISTRO = "debian"
+    DEFAULT_DISTRO = "alpine"
 
 
 def _alias_map():

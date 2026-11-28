@@ -16,7 +16,7 @@ const data = () => ({
   agent: { providers: [provider({}), provider({ id: "openai", name: "OpenAI", has_key: true, key_source: "settings page", usable: true, saved: true })], default: "openai",
     options: { mode: "ask", max_steps: 40, max_runs: 2, compact_pct: 80, bash_timeout: 120, instructions: "" }, modes: [{ id: "ask", help: "ask first" }, { id: "auto", help: "everything" }], chats: 3, active: 0 },
   vm: { mode: "vm", state: "ready", message: "", label: "Debian", release: "trixie", family: "debian", proot_version: "5.5.0", arch: "x86_64", profiles: [{ id: "base", help: "base" }, { id: "node", help: "Node.js" }] },
-  env: ["GITHUB_TOKEN"], password: { source: "file", min: 8 }, theme: "dark", themes: ["dark", "light"], profile: "low", platform: "", keepalive: false });
+  env: ["GITHUB_TOKEN"], password: { source: "default", insecure: true, min: 8 }, theme: "dark", themes: ["dark", "light"], profile: "low", platform: "", keepalive: false });
 
 (async () => {
   const dom = new JSDOM(html, { runScripts: "outside-only", url: "http://localhost/settings", pretendToBeVisual: true });
@@ -48,6 +48,14 @@ const data = () => ({
   const saved = calls.find((c) => c.url === "/api/settings/agent/save");
   check("saving posts the key once", saved && saved.body.api_key === "gsk_new_key_12345" && saved.body.id === "groq");
   check("after saving the key is not shown again", !D.body.innerHTML.includes("gsk_new_key_12345"));
+  check("default password warning is shown in the banner and the account card", !D.getElementById("warn").hidden && D.body.textContent.includes("default password"));
+  check("section navigation lists every card", D.querySelectorAll("#nav a").length === 7);
+  const pwInputs = [...D.querySelectorAll("#s-account input[type=password]")];
+  check("account form: current, new and repeat fields with password-manager hints", pwInputs.length === 3 && pwInputs[1].autocomplete === "new-password");
+  pwInputs[0].value = "ark"; pwInputs[1].value = "one-long-password"; pwInputs[2].value = "different-one";
+  [...D.querySelectorAll("#s-account button")].find((b) => b.textContent === "Change password").click();
+  await sleep(30);
+  check("mismatched new passwords are not sent", !calls.some((c) => c.url === "/api/settings/password"));
   const nameInput = D.querySelector("input[placeholder=NAME]");
   nameInput.value = "NEW_ONE";
   D.querySelector("input[placeholder=value]").value = "v";

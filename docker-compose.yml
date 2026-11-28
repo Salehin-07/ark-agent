@@ -6,8 +6,8 @@ services:
     ports:
       - "5000:5000"
     environment:
-      ARK_PASSWORD: "${ARK_PASSWORD:?set ARK_PASSWORD in .env}"
-      # ARK_DISTRO: alpine
+      ARK_PASSWORD: "${ARK_PASSWORD:-}"       # empty: the default password "ark" (change it in Settings)
+      # ARK_DISTRO: debian        # Alpine is the default
     volumes:
       - ark-data:/data          # chats, settings and the agent's home folder
     mem_limit: 512m

@@ -10,6 +10,7 @@
   --red: #ff6b6b;
   --panel: #0e141b;
   --border: #1c2733;
+}
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-size: 14px;
@@ -81,21 +82,3 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); f
   --bg: #1c1c1c; --fg: #eeeeee; --green: #87af87; --blue: #87afff;
   --dim: #8a8a8a; --amber: #d7af87; --red: #af8787; --panel: #232323; --border: #3a3a3a;
 }
-
-/* ---- buttons ---- */
-.btn {
-  background: var(--blue);
-  color: #04101c;
-  border: 1px solid var(--blue);
-  border-radius: 8px;
-  padding: 8px 14px;
-  font-weight: 600;
-  cursor: pointer;
-  font-size: 14px;
-}
-.btn-ghost {
-  background: transparent;
-  color: var(--dim);
-  border: 1px solid var(--border);
-}
-.btn-ghost:hover { color: var(--fg); }

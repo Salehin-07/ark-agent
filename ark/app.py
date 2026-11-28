@@ -1,6 +1,5 @@
 """The Flask application: login, the agent page, the settings page, health check, preview proxy."""
 import os
-import secrets
 from datetime import timedelta
 from urllib.parse import urlsplit
 
@@ -58,12 +57,12 @@ def create_app():
 
     @app.get("/")
     def index():
-        return redirect(url_for("agent_ui.page") if session.get("ok") else url_for("login"))
+        return redirect(url_for("agent_ui.page") if auth.logged_in(session) else url_for("login"))
 
     @app.route("/login", methods=["GET", "POST"])
     def login():
         if request.method == "GET":
-            if session.get("ok"):
+            if auth.logged_in(session):
                 return redirect(url_for("agent_ui.page"))
             return render_template("login.html", error="", version=__version__)
         ip = _client_ip()
@@ -74,7 +73,9 @@ def create_app():
             auth.succeeded(ip)
             theme = session.get("theme")
             session.clear()
-            session.update(ok=True, csrf=secrets.token_hex(8), **({"theme": theme} if theme else {}))
+            if theme:
+                session["theme"] = theme
+            auth.sign_in(session)
             session.permanent = True
             return redirect(url_for("agent_ui.page"))
         auth.failed(ip)
@@ -87,7 +88,7 @@ def create_app():
 
     @app.get("/settings")
     def settings_page():
-        if not session.get("ok"):
+        if not auth.logged_in(session):
             return redirect(url_for("login"))
         resp = Response(render_template("settings.html", theme=session.get("theme") or "dark", version=__version__,
                                         v=int(os.path.getmtime(config.HERE / "static" / "settings.js"))))
@@ -119,16 +120,16 @@ def create_app():
 
 
 def startup():
-    """Once per process: make sure a password exists, set the VM up in the background, start the keep-alive."""
+    """Once per process: warn about the default password, set the VM up in the background, start the keep-alive."""
     global _started
     if _started:
         return
     _started = True
-    pw = auth.bootstrap()
-    if pw:
-        bar = "=" * 60
-        print(f"\n{bar}\n Ark-Agent: no password was configured, so one was generated.\n"
-              f"   password: {pw}\n Set ARK_PASSWORD to choose your own, or run `ark passwd`.\n{bar}\n", flush=True)
+    if auth.insecure():
+        bar = "=" * 64
+        print(f"\n{bar}\n Ark-Agent is using the DEFAULT password: ark\n"
+              " Anyone who can reach this site can sign in and run commands.\n"
+              " Change it now: Settings > Account, `ark passwd`, or set ARK_PASSWORD.\n" + bar + "\n", flush=True)
     elif auth.source() == "env" and len(os.environ.get("ARK_PASSWORD", "")) < config.MIN_PASSWORD:
         print(f"[ark] warning: ARK_PASSWORD is shorter than {config.MIN_PASSWORD} characters", flush=True)
     sandbox.autostart()

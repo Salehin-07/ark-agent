@@ -6,7 +6,7 @@ The agent works inside **one Linux system** that is installed for it. It is a ro
 
 | Is | Is not |
 |---|---|
-| A real distro userland: `apt` or `apk`, `bash`, `git`, `python3`, `pip`, `npm`, compilers if you install them | A kernel: no systemd or init, no services at boot, no containers inside it, no Docker daemon |
+| A real distro userland: `apk` or `apt`, `bash`, `git`, `python3`, `uv`, `npm` and compilers if you install them | A kernel: no systemd or init, no services at boot, no containers inside it, no Docker daemon |
 | root inside (uid 0 as far as programs can tell), with its own `/root` | A security boundary. proot confines *paths*, not capabilities. See [security.md](security.md) |
 | Able to reach the internet and listen on local ports | Able to open raw sockets, change the clock, mount filesystems or load modules |
 
@@ -14,14 +14,14 @@ Long-running things are started by the agent itself (`bash` with `background=tru
 
 ## Installing
 
-Automatic: the Docker image installs it at build time into `ARK_VM_DIR` (`/opt/ark/vm`); if that could not happen, the first start installs it in the background and the chat page shows progress. Manual: `ark vm install [debian|alpine|ubuntu][:release]`.
+Automatic: the Docker image installs it at build time into `ARK_VM_DIR` (`/opt/ark/vm`); if that could not happen, the first start installs it in the background and the chat page shows progress. Manual: `ark vm install [alpine|debian|ubuntu][:release]` (Alpine unless `ARK_DISTRO` says otherwise).
 
 What happens: a static proot 5.5.0 is fetched on x86-64 (checksum-verified; other CPUs use the system's `proot`), the root filesystem tarball is resolved from the distribution's own published checksums (Debian and Ubuntu: LXC images and `cdimage`; Alpine: `latest-releases.yaml`), verified, extracted with a strict filter, tweaked for proot (DNS, apt settings, harmless shims for a few tools that need a real kernel), probed (`proot` must run a real program in it; if seccomp acceleration breaks it, that is switched off automatically), and then the `base` package profile is installed.
 
 | System | Pick it for |
 |---|---|
-| `debian` (default) | Compatibility. glibc, so most prebuilt Python wheels and Node binaries just work |
-| `alpine` | The smallest and fastest to install (musl; some wheels need compiling) |
+| `alpine` (default) | The smallest and fastest to install (musl; a few Python wheels and native Node modules need compiling, `apk` has many of them prebuilt) |
+| `debian` | Compatibility: glibc, so nearly every prebuilt Python wheel and Node binary just works. Pick it if you hit musl trouble |
 | `ubuntu` | When you want Ubuntu specifically |
 
 Disk use is roughly a few MB for Alpine and about 150 MB for Debian before extra packages (not measured exactly; `ark vm status --long` shows yours). Installing at 0.1 CPU is slow: that is why the Docker build does it.
@@ -32,11 +32,15 @@ Disk use is roughly a few MB for Alpine and about 150 MB for Debian before extra
 
 | Profile | Contains |
 |---|---|
-| `base` (automatic) | git, curl, ca-certificates, ssh client, ripgrep, jq, less, procps, Python 3 with pip (and venv on Debian) |
+| `base` (automatic) | git, curl, ca-certificates, ssh client, ripgrep, jq, less, procps, Python 3, and **uv** |
 | `node` | Node.js and npm |
 | `build` | A C/C++ toolchain and Python headers |
 | `db` | the sqlite3 command line |
 | `extra` | nano, vim, tmux, htop, zip/unzip, tree |
+
+## Python with uv
+
+[uv](https://docs.astral.sh/uv/) is installed with the base tools (`apk add uv` on Alpine where the release has it, otherwise the official static build from GitHub, verified against its published SHA-256) and the agent is told to use it: `uv init`, `uv add`, `uv run`, `uv venv` + `uv pip install`, `uvx`. There is no pip or venv package in the base set on purpose: uv replaces both, is far quicker, and keeps the system small. The VM's environment sets `UV_PYTHON_PREFERENCE=system` (use the VM's Python instead of downloading one), `UV_LINK_MODE=copy` (proot dislikes hard links) and a cache under `~/.cache/uv`.
 
 ## Home folder and persistence
 

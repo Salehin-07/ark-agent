@@ -18,14 +18,15 @@
   }
   function field(label, input) { var l = el("label", "f"); l.appendChild(el("span", null, label)); l.appendChild(input); return l; }
   function input(type, value, ph) { var i = el("input"); i.type = type; i.value = value == null ? "" : value; if (ph) i.placeholder = ph; i.autocomplete = "off"; i.spellcheck = false; return i; }
-  function card(title, help) { var c = el("section", "card"); c.appendChild(el("h2", null, title)); if (help) c.appendChild(el("p", "help", help)); return c; }
+  var SECTIONS = [["providers", "AI providers"], ["agent", "Agent"], ["system", "Linux system"], ["env", "Environment"], ["account", "Account"], ["look", "Appearance"], ["about", "About"]];
+  function card(key, title, help) { var c = el("section", "card"); c.id = "s-" + key; c.appendChild(el("h2", null, title)); if (help) c.appendChild(el("p", "help", help)); return c; }
   function btn(label, cls, fn) { var b = el("button", "btn " + (cls || ""), label); b.type = "button"; b.addEventListener("click", function () { fn(b); }); return b; }
   function chip(text, cls) { return el("span", "chip " + (cls || ""), text); }
 
   /* ---------- providers ---------- */
   function providerItem(p) {
     var d = el("details", "item"), s = el("summary");
-    var nm = el("div", "nm", p.name); nm.appendChild(el("small", null, p.model || p.id)); s.appendChild(nm);
+    var nm = el("div", "nm"); nm.appendChild(el("span", null, p.name)); nm.appendChild(el("small", null, p.model || p.id)); s.appendChild(nm);
     if (D.agent.default === p.id) s.appendChild(chip("default", "info"));
     s.appendChild(chip(p.usable ? "ready" : (p.needs_key && !p.has_key ? "needs key" : "off"), p.usable ? "ok" : "warn"));
     d.appendChild(s);
@@ -50,7 +51,7 @@
     b.appendChild(r); d.appendChild(b); return d;
   }
   function addCustom() {
-    var d = el("details", "item"), s = el("summary"); s.appendChild(el("div", "nm", "Add a custom provider")); d.appendChild(s);
+    var d = el("details", "item"), s = el("summary"); var cn = el("div", "nm"); cn.appendChild(el("span", null, "Add a custom provider")); s.appendChild(cn); d.appendChild(s);
     var b = el("div", "body"); b.appendChild(el("p", "help", "Any OpenAI-compatible (or Anthropic-style) endpoint: a self-hosted model, a gateway, a new service."));
     var id = input("text", "", "my-llm"), name = input("text", "", "My LLM"), base = input("url", "", "https://host/v1"), model = input("text", "", "model-id"), key = input("password", "", "API key (optional)");
     var kind = el("select"); [["openai", "OpenAI-compatible"], ["anthropic", "Anthropic-style"]].forEach(function (o) { var op = el("option", null, o[1]); op.value = o[0]; kind.appendChild(op); });
@@ -64,7 +65,7 @@
     d.appendChild(b); return d;
   }
   function providers() {
-    var c = card("AI providers", "Pick one, paste its key, press Save. Keys are stored on the server (mode 0600) and are never sent back to this page.");
+    var c = card("providers", "AI providers", "Pick one, paste its key, press Save. Keys are stored on the server (mode 0600) and are never sent back to this page.");
     if (!D.agent.providers.some(function (p) { return p.usable; })) c.appendChild(el("div", "alert warn", "No provider is ready yet. Open one below and add its API key."));
     var l = el("div", "list");
     D.agent.providers.slice().sort(function (a, b) { return (b.usable - a.usable) || a.name.localeCompare(b.name); }).forEach(function (p) { l.appendChild(providerItem(p)); });
@@ -73,7 +74,7 @@
 
   /* ---------- agent options ---------- */
   function options() {
-    var o = D.agent.options, c = card("Agent behaviour", "How much the agent may do on its own and how long it may work.");
+    var o = D.agent.options, c = card("agent", "Agent behaviour", "How much the agent may do on its own and how long it may work.");
     var mode = el("select"); D.agent.modes.forEach(function (m) { var op = el("option", null, m.id + ": " + m.help); op.value = m.id; if (m.id === o.mode) op.selected = true; mode.appendChild(op); });
     var steps = input("number", o.max_steps), timeout = input("number", o.bash_timeout), compact = input("number", o.compact_pct), runs = input("number", o.max_runs);
     var ins = el("textarea"); ins.value = o.instructions || ""; ins.placeholder = "Standing instructions added to every chat (style, language, rules)…";
@@ -91,7 +92,7 @@
 
   /* ---------- VM ---------- */
   function vm() {
-    var v = D.vm, c = card("The agent's Linux system", "The agent works inside its own VM. Its home folder (/root) is kept; installed packages live in the VM.");
+    var v = D.vm, c = card("system", "The agent's Linux system", "The agent works inside its own VM. Its home folder (/root) is kept; installed packages live in the VM.");
     var stCls = v.state === "ready" ? "ok" : (v.state === "failed" ? "bad" : "warn");
     var dl = el("dl", "kv");
     [["State", null], ["System", v.label ? v.label + (v.release ? " " + v.release : "") : "not installed"], ["Mode", v.mode === "host" ? "host (this machine is the sandbox)" : "VM (proot " + (v.proot_version || "?") + ")"], ["CPU", v.arch]].forEach(function (kv) {
@@ -129,9 +130,9 @@
 
   /* ---------- environment ---------- */
   function envCard() {
-    var c = card("Environment for the agent", "Variables every command can read, for example GITHUB_TOKEN for git push. The agent can see their values: give it only what it needs. Values are write-only here.");
+    var c = card("env", "Environment for the agent", "Variables every command can read, for example GITHUB_TOKEN for git push. The agent can see their values: give it only what it needs. Values are write-only here.");
     var l = el("div", "list");
-    D.env.forEach(function (n) { var r = el("div", "row sp"); r.appendChild(el("span", "mono", n)); r.appendChild(btn("Remove", "sm danger", function (x) { act(x, api("/api/settings/env", { name: n, unset: true }), function (j) { D.env = j.env; render(); }); })); l.appendChild(r); });
+    D.env.forEach(function (n) { var r = el("div", "envrow"); r.appendChild(el("span", "mono", n)); r.appendChild(btn("Remove", "sm danger", function (x) { act(x, api("/api/settings/env", { name: n, unset: true }), function (j) { D.env = j.env; render(); }); })); l.appendChild(r); });
     if (!D.env.length) l.appendChild(el("p", "note", "No variables set."));
     c.appendChild(l);
     var n = input("text", "", "NAME"), v = input("password", "", "value"), g = el("div", "grid2"); g.style.marginTop = "12px";
@@ -143,32 +144,54 @@
 
   /* ---------- account + look ---------- */
   function account() {
-    var c = card("Account", "One password protects this whole site.");
-    if (D.password.source === "env") { c.appendChild(el("p", "note", "The password comes from the ARK_PASSWORD variable on the server. Change it there.")); return c; }
-    var cur = input("password", "", "current password"), nw = input("password", "", "new password (" + D.password.min + "+ characters)"), g = el("div", "grid2");
-    g.appendChild(field("Current password", cur)); g.appendChild(field("New password", nw)); c.appendChild(g);
-    var r = el("div", "row"); r.style.marginTop = "12px";
-    r.appendChild(btn("Change password", "primary sm", function (x) { act(x, api("/api/settings/password", { current: cur.value, new: nw.value }), function (j) { toast(j.message); cur.value = nw.value = ""; }); }));
+    var pw = D.password, c = card("account", "Account", "One password protects this whole site. Changing it signs every other device out.");
+    if (pw.insecure) c.appendChild(el("div", "alert bad", "This site still uses the default password (ark). Anyone who finds it can sign in and run commands. Set your own now."));
+    else if (pw.source === "env") c.appendChild(el("p", "note", "The current password comes from the ARK_PASSWORD variable. A password saved here replaces it."));
+    var cur = input("password", "", pw.insecure ? "ark" : "current password"), nw = input("password", "", pw.min + "+ characters"), again = input("password", "", "repeat the new password");
+    cur.autocomplete = "current-password"; nw.autocomplete = "new-password"; again.autocomplete = "new-password";
+    var g = el("div", "grid2"); g.style.marginTop = "12px";
+    g.appendChild(field("Current password", cur)); g.appendChild(el("div")); g.appendChild(field("New password", nw)); g.appendChild(field("Repeat new password", again)); c.appendChild(g);
+    var r = el("div", "row"); r.style.marginTop = "14px";
+    r.appendChild(btn("Change password", "primary", function (x) {
+      if (nw.value !== again.value) return toast("The two new passwords differ", true);
+      act(x, api("/api/settings/password", { current: cur.value, new: nw.value }), function (j) { toast(j.message); cur.value = nw.value = again.value = ""; D.password.insecure = j.insecure; D.password.source = "file"; render(); });
+    }));
     c.appendChild(r); return c;
   }
   function look() {
-    var c = card("Appearance"), s = el("select");
+    var c = card("look", "Appearance", "Pick a colour theme. It is remembered in this browser."), s = el("select"); s.setAttribute("aria-label", "Theme");
     D.themes.forEach(function (t) { var o = el("option", null, t); o.value = t; if (t === D.theme) o.selected = true; s.appendChild(o); });
     s.addEventListener("change", function () { document.documentElement.setAttribute("data-theme", s.value); api("/api/settings/theme", { theme: s.value }).catch(function (e) { toast(e.message, true); }); });
     c.appendChild(field("Theme", s));
     return c;
   }
   function about() {
-    var c = card("This server"), dl = el("dl", "kv");
+    var c = card("about", "This server"), dl = el("dl", "kv");
     [["Memory profile", D.profile], ["Host platform", D.platform || "self-hosted"], ["Keep-alive ping", D.keepalive ? "on" : "off"], ["Chats", String(D.agent.chats)]].forEach(function (kv) { dl.appendChild(el("dt", null, kv[0])); dl.appendChild(el("dd", null, kv[1])); });
     c.appendChild(dl); return c;
   }
 
+  function banner() {
+    var w = document.getElementById("warn");
+    if (D.password.insecure) { w.hidden = false; w.textContent = ""; w.appendChild(document.createTextNode("Default password in use. ")); var a = el("a", null, "Change it now"); a.href = "#s-account"; w.appendChild(a); w.appendChild(document.createTextNode(".")); } else w.hidden = true;
+  }
+  var io;
+  function buildNav() {
+    var nav = document.getElementById("nav"); nav.textContent = "";
+    SECTIONS.forEach(function (sx) { var a = el("a", null, sx[1]); a.href = "#s-" + sx[0]; a.dataset.k = sx[0]; nav.appendChild(a); });
+    if (io) io.disconnect();
+    if (!("IntersectionObserver" in window)) return;
+    io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) nav.querySelectorAll("a").forEach(function (a) { a.setAttribute("aria-current", a.dataset.k === e.target.id.slice(2) ? "true" : "false"); }); });
+    }, { rootMargin: "-120px 0px -65% 0px" });
+    root.querySelectorAll(".card").forEach(function (c) { io.observe(c); });
+  }
   function render() {
-    var open = {}; root.querySelectorAll("details[open]").forEach(function (d) { var n = d.querySelector(".nm"); if (n) open[n.firstChild.textContent] = 1; });
+    var open = {}; root.querySelectorAll("details[open]").forEach(function (d) { var n = d.querySelector(".nm span"); if (n) open[n.textContent] = 1; });
     root.textContent = "";
     [providers(), options(), vm(), envCard(), account(), look(), about()].forEach(function (c) { root.appendChild(c); });
-    root.querySelectorAll("details").forEach(function (d) { var n = d.querySelector(".nm"); if (n && open[n.firstChild.textContent]) d.open = true; });
+    root.querySelectorAll("details").forEach(function (d) { var n = d.querySelector(".nm span"); if (n && open[n.textContent]) d.open = true; });
+    banner(); buildNav();
   }
   api("/api/settings").then(function (d) { D = d; render(); if (["installing", "provisioning", "updating"].indexOf(d.vm.state) >= 0) poll(); }).catch(function (e) { root.textContent = "Could not load settings: " + e.message; });
 })();

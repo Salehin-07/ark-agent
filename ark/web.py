@@ -11,7 +11,7 @@ import time
 
 from flask import Blueprint, Response, jsonify, redirect, render_template, request, session, url_for
 
-from . import __version__, config, providers, sandbox, store, tools
+from . import __version__, auth, config, providers, sandbox, store, tools
 from . import engine as core
 
 bp = Blueprint("agent_ui", __name__)
@@ -19,7 +19,7 @@ bp = Blueprint("agent_ui", __name__)
 
 def _who():
     """``(owner, error response)``: only a logged-in session gets through."""
-    if not session.get("ok"):
+    if not auth.logged_in(session):
         return None, (jsonify(error="unauthorized"), 401)
     return config.OWNER, None
 
@@ -43,7 +43,7 @@ def _theme():
 
 @bp.get("/agent")
 def page():
-    if not session.get("ok"):
+    if not auth.logged_in(session):
         return redirect(url_for("login"))
     try:
         v = int(max(os.path.getmtime(os.path.join(os.path.dirname(__file__), "static", f)) for f in ("agent.js", "agent.css")))
@@ -74,7 +74,7 @@ def api_state():
         target = {"label": "", "current": None}
     return jsonify(version=__version__, providers=_provider_rows(u), default=cfg["id"] if cfg else "",
                    default_model=cfg["model"] if cfg else "", modes=[{"id": m, "help": core.MODE_HELP[m]} for m in core.MODES],
-                   default_mode=opts["mode"], target=target, configured=bool(cfg),
+                   default_mode=opts["mode"], target=target, configured=bool(cfg), insecure_password=auth.insecure(),
                    vm={"state": sandbox.state(), "message": sandbox.status()["message"]})
 
 

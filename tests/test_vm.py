@@ -5,6 +5,7 @@ Without them these tests are skipped.
 """
 import os
 import shutil
+import time
 import unittest
 
 import helpers  # noqa: F401
@@ -135,6 +136,27 @@ class VmTests(Base):
         self.assertTrue(r["ok"], r)
         tools.kill_background()
 
+    def test_agent_starts_an_app_and_previews_it(self):
+        """The whole show-your-work loop: write a page, serve it from inside the VM, check it with the preview tool."""
+        c = self.ctx()
+        tools.t_write(c, {"path": "site/index.html", "content": "<html><title>From the VM</title><h1>hi</h1></html>"})
+        r = tools.t_bash(c, {"command": "httpd -f -p 127.0.0.1:18123 -h /root/work/site", "background": True})
+        self.assertTrue(r["ok"], r)
+        try:
+            for _ in range(20):
+                p = tools.t_preview(c, {"port": 18123})
+                if p["ok"]:
+                    break
+                time.sleep(0.25)
+            self.assertTrue(p["ok"], p)
+            self.assertIn("Page title: From the VM", p["content"])
+            self.assertEqual(p["ui"]["link"], "/preview/18123/")
+            page = self.client().get("/preview/18123/")            # and through the authenticated proxy
+            self.assertEqual(page.status_code, 200)
+            self.assertIn("From the VM", page.get_data(as_text=True))
+        finally:
+            tools.kill_background()
+
     # ------------------------------------------------------------------------------------- provisioning
     def test_provision_failure_leaves_a_usable_vm(self):
         ok, out = sandbox.provision(["base"])            # busybox has no apk: this must fail gracefully
@@ -183,12 +205,40 @@ class HostModeTests(Base):
 class ProfilesTests(unittest.TestCase):
     def test_profiles(self):
         self.assertIn("git", vmsetup.packages("debian", ["base"]))
-        self.assertIn("py3-pip", vmsetup.packages("alpine", ["base"]))
+        self.assertIn("python3", vmsetup.packages("alpine", ["base"]))
+        self.assertNotIn("py3-pip", vmsetup.packages("alpine", ["base"]))      # uv replaces pip and venv
+        self.assertIn("sha256sum", vmsetup.UV_SCRIPT)
         self.assertTrue(vmsetup.install_command("alpine", ["base", "node"]).startswith("apk add --no-cache"))
         self.assertTrue(vmsetup.install_command("debian", ["base"]).startswith("apt-get update"))
         self.assertEqual(vmsetup.parse_profiles("node, db"), ["base", "node", "db"])
         with self.assertRaises(ValueError):
             vmsetup.packages("debian", ["nope"])
+
+
+def _github_reachable():
+    try:
+        import urllib.request
+        urllib.request.urlopen(urllib.request.Request("https://github.com/astral-sh/uv", method="HEAD"), timeout=6)
+        return True
+    except Exception:                                                                    # noqa: BLE001
+        return False
+
+
+@unittest.skipUnless(shutil.which("curl") and _github_reachable(), "needs curl and access to github.com")
+class UvInstallTests(unittest.TestCase):
+    """The script that puts uv into the VM, run for real in a clean environment."""
+
+    def test_installs_verifies_and_is_idempotent(self):
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            env = {"PATH": "/usr/bin:/bin", "UV_INSTALL_DIR": d}
+            for _ in range(2):
+                p = subprocess.run(["sh", "-c", vmsetup.UV_SCRIPT], env=env, capture_output=True, text=True, timeout=180)
+                if _ == 0:
+                    self.assertEqual(p.returncode, 0, p.stderr)
+                    self.assertIn("uv ", p.stdout)
+            self.assertTrue(os.access(os.path.join(d, "uv"), os.X_OK))
 
 
 if __name__ == "__main__":
